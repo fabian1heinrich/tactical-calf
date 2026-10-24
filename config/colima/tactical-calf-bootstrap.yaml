@@ -1,0 +1,62 @@
+# Colima profile for the Tactical Calf bootstrap network on this Apple Silicon Mac.
+# The USB PXE adapter is en5 on this Mac.
+cpu: 6
+disk: 80
+memory: 8
+
+# Keep the VM aligned with the package's immutable AMD64 image inventory.
+arch: x86_64
+runtime: containerd
+vmType: qemu
+mountType: 9p
+hostname: tactical-calf-bootstrap
+
+kubernetes:
+  enabled: true
+  version: v1.35.0+k3s1
+  k3sArgs:
+    - --secrets-encryption
+    - --secrets-encryption-provider=secretbox
+    - --disable=traefik
+    - --disable=servicelb
+    - --disable=metrics-server
+    - --disable-network-policy
+    - --flannel-cni-conf=/etc/cni/net.d/10-flannel.conflist
+  # Fixed so the host kubeconfig can use the localhost forward directly.
+  port: 6443
+
+network:
+  address: true
+  mode: bridged
+  interface: en5
+  preferredRoute: false
+
+# col0 is the VM-side endpoint of the selected macOS Ethernet bridge. The
+# dedicated network has no upstream DHCP server, so configure it statically and
+# explicitly disable DHCP before dnsmasq starts serving PXE clients itself.
+provision:
+  - mode: system
+    script: |
+      set -eu
+      test -d /etc/netplan
+      cat >/etc/netplan/99-tactical-calf-bootstrap.yaml <<'EOF'
+      network:
+        version: 2
+        ethernets:
+          col0:
+            addresses:
+              - 172.29.231.2/24
+            dhcp4: false
+            dhcp6: false
+            accept-ra: false
+            optional: true
+      EOF
+      chmod 0600 /etc/netplan/99-tactical-calf-bootstrap.yaml
+      netplan apply
+  - mode: ready
+    script: sudo systemctl enable containerd.service k3s.service
+
+autoActivate: true
+portForwarder: ssh
+sshConfig: true
+mounts: []

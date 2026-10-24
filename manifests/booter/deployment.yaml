@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: booter
+  labels:
+    app.kubernetes.io/part-of: tactical-calf
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: booter
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: booter
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      containers:
+        - name: booter
+          image: ghcr.io/siderolabs/booter:v0.3.1@sha256:5ede7f7c2649b5657bdf80b44d8902047b44ff20e9c6929658621f4679e18388
+          args:
+            - --api-listen-address=0.0.0.0
+            - --api-advertise-address=172.29.231.2
+            - "--api-port=###ZARF_CONST_BOOTER_PORT###"
+            - "--image-factory-base-url=http://172.29.231.2:###ZARF_CONST_IMAGE_FACTORY_PORT###"
+            - "--image-factory-pxe-base-url=http://172.29.231.2:###ZARF_CONST_IMAGE_FACTORY_PORT###"
+            - --talos-version=v1.13.4
+            - --schematic-id=c786ef437094c77340d598d3160b7aa7324730366d09d7840512e97338b852ee
+            - --disable-dhcp-proxy=true
+            - --secure-boot-enabled=false
+            - --debug=false
+          ports:
+            - name: api
+              containerPort: 50084
+              protocol: TCP
+            - name: tftp
+              containerPort: 69
+              protocol: UDP
+          readinessProbe:
+            httpGet:
+              host: 172.29.231.2
+              path: /ipxe/init.ipxe
+              port: api
+            failureThreshold: 30
+            periodSeconds: 2
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              host: 127.0.0.1
+              path: /ipxe/init.ipxe
+              port: api
+            failureThreshold: 6
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5

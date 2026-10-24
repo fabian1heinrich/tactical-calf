@@ -1,0 +1,82 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: talos-schematic-registration-c786ef43-5c40aeb3
+  labels:
+    app.kubernetes.io/part-of: tactical-calf
+spec:
+  backoffLimit: 4
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: talos-schematic-registration
+    spec:
+      automountServiceAccountToken: false
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      restartPolicy: OnFailure
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 102
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: register
+          image: docker.io/curlimages/curl:8.16.0@sha256:5a91ea0c9c3ee27b4abe657b68cf6bf0676afa13b236b3bda34283cb3924d4f6
+          command:
+            - /bin/sh
+            - -ec
+          args:
+            - |
+              register() {
+                name="$1"
+                expected_id="$2"
+                schematic="$3"
+
+                response="$(curl --fail --silent --show-error \
+                  --connect-timeout 2 --max-time 30 \
+                  --header "Content-Type: application/yaml" \
+                  --data-binary "@$schematic" \
+                  "http://172.29.231.2:###ZARF_CONST_IMAGE_FACTORY_PORT###/schematics")"
+                actual_id="$(printf '%s\n' "$response" | sed -n \
+                  's/.*"id"[[:space:]]*:[[:space:]]*"\([0-9a-f]\{64\}\)".*/\1/p')"
+
+                if [ -z "$actual_id" ]; then
+                  echo "Image Factory returned no schematic ID for $name" >&2
+                  exit 1
+                fi
+
+                if [ "$actual_id" != "$expected_id" ]; then
+                  echo "$name schematic ID mismatch: expected $expected_id, got $actual_id" >&2
+                  exit 1
+                fi
+
+                echo "$name schematic registered as $actual_id"
+              }
+
+              register \
+                pxe \
+                c786ef437094c77340d598d3160b7aa7324730366d09d7840512e97338b852ee \
+                /schematics/booter.yaml
+              register \
+                installer \
+                5c40aeb3a63080d5a75b389befea4c6f0d741cb79bafc39e1a1dbe4121d86058 \
+                /schematics/installer.yaml
+          volumeMounts:
+            - name: schematics
+              mountPath: /schematics
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+      volumes:
+        - name: schematics
+          configMap:
+            name: talos-schematics

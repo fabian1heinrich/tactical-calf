@@ -1,0 +1,8 @@
+machine:
+  features:
+    hostDNS:
+      enabled: false
+      forwardKubeDNSToHost: false
+cluster:
+  discovery:
+    enabled: false

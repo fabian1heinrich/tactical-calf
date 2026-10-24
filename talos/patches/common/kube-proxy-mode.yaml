@@ -1,0 +1,3 @@
+cluster:
+  proxy:
+    mode: iptables

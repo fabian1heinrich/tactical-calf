@@ -1,0 +1,34 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ntp
+  labels:
+    app.kubernetes.io/part-of: tactical-calf
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ntp
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ntp
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      containers:
+        - name: chrony
+          image: docker.io/dockurr/chrony:4.8@sha256:1a608f2dc351bd3bfd13c1135725afac54847ca38ec5390ab83022bdfaa11c4a
+          env:
+            - name: NTP_SERVERS
+              value: 127.127.1.1
+            - name: TZ
+              value: UTC
+          ports:
+            - name: ntp
+              containerPort: 123
+              protocol: UDP

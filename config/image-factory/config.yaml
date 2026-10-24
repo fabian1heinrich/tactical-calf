@@ -1,0 +1,69 @@
+artifacts:
+  core:
+    components:
+      extensionManifest: siderolabs/extensions
+      imager: siderolabs/imager
+      installerBase: siderolabs/installer-base
+      overlayManifest: siderolabs/overlays
+      talosctl: siderolabs/talosctl-all
+    insecure: true
+    registry: "127.0.0.1:31999"
+  installer:
+    external:
+      insecure: false
+      namespace: ""
+      registry: ""
+      repository: ""
+    internal:
+      insecure: true
+      namespace: siderolabs
+      registry: "127.0.0.1:31999"
+      repository: ""
+  refreshInterval: 5m0s
+  schematic:
+    insecure: true
+    namespace: siderolabs/image-factory
+    registry: "127.0.0.1:31999"
+    repository: schematics
+  talosVersionRecheckInterval: 15m0s
+build:
+  maxConcurrency: 6
+  minTalosVersion: 1.13.4
+cache:
+  cdn:
+    enabled: false
+    host: ""
+    trimPrefix: ""
+  gsa:
+    fulcioURL: ""
+    keyFile: ""
+    rekorURL: ""
+    serviceAccountEmail: ""
+  oci:
+    insecure: true
+    namespace: siderolabs/image-factory
+    registry: "127.0.0.1:31999"
+    repository: cache
+  schematic:
+    capacity: 100000
+    negativeTTL: 30s
+  signingKeyPath: /etc/image-factory/cache-signing-key.key
+containerSignature:
+  disabled: true
+  issuer: ""
+  issuerRegExp: ""
+  publicKeyFile: ""
+  publicKeyHashAlgo: sha256
+  subjectRegExp: ""
+http:
+  allowedOrigins:
+    - "*"
+  certFile: ""
+  # 172.29.231.2 is the Colima bridge address, 8080 the Deployment's
+  # containerPort; see manifests/README.md for why both are literals.
+  externalPXEURL: "http://172.29.231.2:8080"
+  externalURL: "http://172.29.231.2:8080"
+  httpListenAddr: :8080
+  keyFile: ""
+metrics:
+  addr: :2122

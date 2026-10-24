@@ -1,0 +1,195 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/zarf-dev/zarf/v0.83.0/zarf.schema.json
+apiVersion: zarf.dev/v1alpha1
+kind: ZarfPackageConfig
+metadata:
+  name: tactical-calf
+  version: 0.1.0
+  description: Tactical Calf Talos PXE and bootstrap services for a bridged Colima cluster
+
+constants:
+  - name: IMAGE_FACTORY_PORT
+    value: "8080"
+    description: Image Factory host-network TCP port
+  - name: BOOTER_PORT
+    value: "50084"
+    description: Booter host-network TCP port
+
+variables:
+  - name: TALOS_MACHINE_CONFIG
+    description: Path to the generated control-plane machine configuration
+    type: file
+    autoIndent: true
+    sensitive: true
+    prompt: true
+  - name: TALOS_NODE_MAC
+    description: Talos node MAC address in colon-separated form
+    sensitive: true
+    prompt: true
+  - name: TALOS_NODE_MAC_ID
+    description: Talos node MAC address in dash-separated form for Remote Config
+    sensitive: true
+    prompt: true
+
+components:
+  - name: registry-setup
+    required: true
+    description: Populate the internal registry with Talos sources and version aliases
+    stateAccess:
+      - registryCredentials
+    images:
+      - gcr.io/go-containerregistry/crane:v0.22.0@sha256:c23177fb2ce886d17d6d21ae740ab312d79324c8278a0230bbdebf1a073d58f2
+      # AMD64 source artifacts required by Image Factory to produce the PXE
+      # kernel and initramfs without reaching an upstream registry.
+      - ghcr.io/siderolabs/extensions:v1.13.4@sha256:e6697396cb0bb3461599d80d06f762b5a0a3199b3ce46d7cc5398f459d88332b
+      - ghcr.io/siderolabs/imager:v1.13.4@sha256:4279039153fb91ec0aefbfdff5cd4c56d2d33e63952f889a9d8a23d60edb27ca
+      - ghcr.io/siderolabs/installer-base:v1.13.4@sha256:34776d79a0e035d712a3fef70257751480572c903a1ff356ba52fbea0727be2f
+      - ghcr.io/siderolabs/overlays:v1.13.4@sha256:66cddd4bb7839297f3d20d6b012de0264c000234a86a760ac97a392f7294bd10
+      - ghcr.io/siderolabs/talos:v1.13.4@sha256:14cfd789d45dbc9f131481a21edf7f15b1c82a949734b8044c4da59d9d0fe2b4
+      - ghcr.io/siderolabs/talosctl-all:v1.13.4@sha256:f10083b84b280e398df74630161730275af2eae7dfbd6534691814f9c5d005cd
+      # Images pulled by Talos while bringing up Kubernetes v1.36.1.
+      - ghcr.io/siderolabs/flannel:v0.28.5@sha256:7214df35e211bd47c3b44fe7dba874db255cf9bd2e63cea8b7d15eef6cd64492
+      - ghcr.io/siderolabs/kubelet:v1.36.1@sha256:a6d82dd45c909e4eed61ad7e1d6167c50a5ea5f203a9b543fdc18adf3a9055b5
+      - registry.k8s.io/coredns/coredns:v1.14.2@sha256:fd5079792b93909db3adefa91e41c3995455013394f0197c7346786ae19079fc
+      - registry.k8s.io/etcd:v3.6.12@sha256:b833f66f372eb2d490e97f1600d2260a61f3435b499687e8de6f5655ec4eb9df
+      - registry.k8s.io/pause:3.10.1@sha256:e5b941ef8f71de54dc3a13398226c269ba217d06650a21bd3afcf9d890cf1f41
+      - registry.k8s.io/kube-apiserver:v1.36.1@sha256:e2b3603155694949d304f489e138c0b23087b293c38ba1a19be57f019fa9b963
+      - registry.k8s.io/kube-controller-manager:v1.36.1@sha256:f2c03314f93861b94505d1758df8f5e244698d976ed523a541619c083db644e6
+      - registry.k8s.io/kube-scheduler:v1.36.1@sha256:da3d942f1b5298382fbd1033fa4e3c531ef92826b259224b00051da53bc87bd7
+      - registry.k8s.io/kube-proxy:v1.36.1@sha256:5a3717e4599cea37ef68a9eefcbcfc3311bf2c5caba840f7f76d918bd94775b2
+      - registry.k8s.io/networking/kube-network-policies:v1.0.0@sha256:56a6da79d226e9e07691014e99de8c2782679d55949124c2c67ec1809d034ab4
+    manifests:
+      - name: registry-setup
+        namespace: talos-bootstrap
+        kustomizations:
+          - manifests/registry-setup
+    healthChecks:
+      - apiVersion: batch/v1
+        kind: Job
+        name: talos-registry-aliases-v1-13-4-k8s-v1-36-1
+        namespace: talos-bootstrap
+
+  - name: image-factory
+    required: true
+    description: Build and cache Talos PXE boot artifacts
+    stateAccess:
+      - registryCredentials
+    images:
+      - ghcr.io/siderolabs/image-factory:v1.4.0@sha256:32d078adb6a48e5f8a9440432ded1bd167532089fdcf83028d3d6cfe2c1fb36d
+      - docker.io/alpine/openssl:3.5.4@sha256:b3a40181a3234df05d3702c48fd1c3690261b4d90b5ef418a2e84b9bf533ad37
+      - docker.io/curlimages/curl:8.16.0@sha256:5a91ea0c9c3ee27b4abe657b68cf6bf0676afa13b236b3bda34283cb3924d4f6
+    manifests:
+      - name: image-factory
+        namespace: talos-bootstrap
+        kustomizeAllowAnyDirectory: true
+        kustomizations:
+          - manifests/image-factory
+    healthChecks:
+      - apiVersion: apps/v1
+        kind: Deployment
+        name: image-factory
+        namespace: talos-bootstrap
+
+  - name: schematic-registration
+    required: true
+    description: Register and validate the Talos PXE and installer schematics
+    images:
+      - docker.io/curlimages/curl:8.16.0@sha256:5a91ea0c9c3ee27b4abe657b68cf6bf0676afa13b236b3bda34283cb3924d4f6
+    manifests:
+      - name: schematic-registration
+        namespace: talos-bootstrap
+        kustomizeAllowAnyDirectory: true
+        kustomizations:
+          - manifests/schematic-registration
+    healthChecks:
+      - apiVersion: batch/v1
+        kind: Job
+        name: talos-schematic-registration-c786ef43-5c40aeb3
+        namespace: talos-bootstrap
+
+  - name: remote-config
+    required: true
+    description: Serve the complete Talos machine configuration selected by hardware metadata
+    images:
+      - ghcr.io/siderolabs/talos-remote-config:c9f48fd@sha256:6461c8ea0cad8427aba7b953dcb37117fcda62204582c3471d05dd02e8a95161
+    manifests:
+      - name: remote-config
+        namespace: talos-bootstrap
+        kustomizations:
+          - manifests/remote-config
+    healthChecks:
+      - apiVersion: apps/v1
+        kind: Deployment
+        name: talos-remote-config
+        namespace: talos-bootstrap
+
+  - name: booter
+    required: true
+    description: Serve Talos iPXE scripts and boot artifacts with a hardware-specific config URL
+    images:
+      - ghcr.io/siderolabs/booter:v0.3.1@sha256:5ede7f7c2649b5657bdf80b44d8902047b44ff20e9c6929658621f4679e18388
+    manifests:
+      - name: booter
+        namespace: talos-bootstrap
+        kustomizations:
+          - manifests/booter
+    healthChecks:
+      - apiVersion: apps/v1
+        kind: Deployment
+        name: booter
+        namespace: talos-bootstrap
+
+  - name: installer-warmup
+    required: true
+    description: Build and verify the Talos installer before machine configuration is applied
+    stateAccess:
+      - registryCredentials
+    images:
+      - gcr.io/go-containerregistry/crane:v0.22.0@sha256:c23177fb2ce886d17d6d21ae740ab312d79324c8278a0230bbdebf1a073d58f2
+      - docker.io/curlimages/curl:8.16.0@sha256:5a91ea0c9c3ee27b4abe657b68cf6bf0676afa13b236b3bda34283cb3924d4f6
+    manifests:
+      - name: installer-warmup
+        namespace: talos-bootstrap
+        kustomizations:
+          - manifests/installer-warmup
+    healthChecks:
+      - apiVersion: batch/v1
+        kind: Job
+        name: talos-installer-warmup
+        namespace: talos-bootstrap
+
+  - name: ntp
+    required: true
+    description: Provide time synchronization to PXE clients
+    images:
+      - docker.io/dockurr/chrony:4.8@sha256:1a608f2dc351bd3bfd13c1135725afac54847ca38ec5390ab83022bdfaa11c4a
+    manifests:
+      - name: ntp
+        namespace: talos-bootstrap
+        kustomizations:
+          - manifests/ntp
+    healthChecks:
+      - apiVersion: apps/v1
+        kind: Deployment
+        name: ntp
+        namespace: talos-bootstrap
+
+  - name: dnsmasq
+    required: true
+    description: Provide DHCP, TFTP handoff, and DNS to PXE clients
+    images:
+      - quay.io/poseidon/dnsmasq:v0.5.0@sha256:ddc26140b12848ad7adbb3fb3a3c52b17e474fe290f932cd1bf4b4fe2bd89160
+      - docker.io/curlimages/curl:8.16.0@sha256:5a91ea0c9c3ee27b4abe657b68cf6bf0676afa13b236b3bda34283cb3924d4f6
+    manifests:
+      - name: dnsmasq
+        namespace: talos-bootstrap
+        kustomizeAllowAnyDirectory: true
+        kustomizations:
+          - manifests/dnsmasq
+    healthChecks:
+      - apiVersion: apps/v1
+        kind: Deployment
+        name: dnsmasq
+        namespace: talos-bootstrap
+
+documentation:
+  readme: docs/architecture.md

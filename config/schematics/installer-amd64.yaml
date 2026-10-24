@@ -1,0 +1,4 @@
+customization:
+    extraKernelArgs:
+        - console=tty0
+        - console=ttyS0

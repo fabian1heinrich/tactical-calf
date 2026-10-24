@@ -1,0 +1,5 @@
+customization:
+    extraKernelArgs:
+        - console=tty0
+        - console=ttyS0
+        - 'talos.config=http://172.29.231.2:50085/metadata?h=${hostname}&m=${mac}&s=${serial}&u=${uuid}'

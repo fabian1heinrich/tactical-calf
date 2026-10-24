@@ -1,0 +1,6 @@
+---
+creation_rules:
+  - path_regex: ^talos/(talsecret|talenv)\.sops\.ya?ml$
+    age: >-
+      age1yrnv7n86wk4er48vle94hf0en48unqfmv3sxq2fecutkmrjyfd5snf3dqp,
+      age1sem03qcxw8vflgvdvhkwrjj7n0wtc6e0pkca3ay5ngghkspfe3gq2wjqhl

@@ -1,0 +1,110 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: image-factory
+  labels:
+    app.kubernetes.io/part-of: tactical-calf
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: image-factory
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: image-factory
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      initContainers:
+        - name: wait-for-registry
+          image: docker.io/curlimages/curl:8.16.0@sha256:5a91ea0c9c3ee27b4abe657b68cf6bf0676afa13b236b3bda34283cb3924d4f6
+          command:
+            - /bin/sh
+            - -ec
+          args:
+            - |
+              # A 401 without credentials still proves the registry is up.
+              until curl --silent --show-error --output /dev/null \
+                --connect-timeout 2 --max-time 5 \
+                http://127.0.0.1:31999/v2/; do
+                sleep 2
+              done
+        - name: cache-signing-key
+          image: docker.io/alpine/openssl:3.5.4@sha256:b3a40181a3234df05d3702c48fd1c3690261b4d90b5ef418a2e84b9bf533ad37
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              umask 077
+              key=/output/cache-signing-key.key
+              if [ ! -s "$key" ]; then
+                openssl ecparam -name prime256v1 -genkey -noout -out "$key"
+              fi
+          volumeMounts:
+            - name: output
+              mountPath: /output
+      containers:
+        - name: image-factory
+          image: ghcr.io/siderolabs/image-factory:v1.4.0@sha256:32d078adb6a48e5f8a9440432ded1bd167532089fdcf83028d3d6cfe2c1fb36d
+          args:
+            - --config=/etc/image-factory/config.yaml
+            - --config=env=IF_
+          env:
+            - name: DOCKER_CONFIG
+              value: /etc/image-factory/docker
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              host: 172.29.231.2
+              path: /healthz
+              port: http
+            failureThreshold: 30
+            periodSeconds: 2
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              host: 127.0.0.1
+              path: /healthz
+              port: http
+            failureThreshold: 6
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 4Gi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/image-factory/config.yaml
+              subPath: config.yaml
+              readOnly: true
+            - name: registry-credentials
+              mountPath: /etc/image-factory/docker
+              readOnly: true
+            - name: output
+              mountPath: /output
+            - name: output
+              mountPath: /etc/image-factory/cache-signing-key.key
+              subPath: cache-signing-key.key
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: image-factory-config
+        - name: registry-credentials
+          secret:
+            secretName: image-factory-registry
+        - name: output
+          persistentVolumeClaim:
+            claimName: image-factory-output

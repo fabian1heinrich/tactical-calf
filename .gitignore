@@ -1,0 +1,9 @@
+.DS_Store
+*.agekey
+artifacts/
+/clusterconfig/
+/kubeconfig-colima
+/kubeconfig-talos
+/mise.local.lock
+/mise.local.toml
+*.zst

@@ -1,0 +1,12 @@
+machine:
+  kubelet:
+    nodeIP:
+      validSubnets:
+        - 172.29.231.0/24
+cluster:
+  network:
+    cni:
+      name: flannel
+      flannel:
+        extraArgs:
+          - --iface-can-reach=172.29.231.2

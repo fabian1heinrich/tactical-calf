@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=../.schemas/talhelper.schema.json
+---
+clusterName: tactical-calf
+endpoint: https://172.29.231.20:6443
+talosVersion: v1.13.4
+kubernetesVersion: v1.36.1
+
+imageFactory:
+  registryURL: 172.29.231.2:8080
+  protocol: http
+  schematicEndpoint: /schematics
+  installerURLTmpl: "172.29.231.2:31999/siderolabs/metal-installer/{{.ID}}:{{.Version}}"
+
+patches:
+  - "@./patches/common/airgap-network.yaml"
+  - "@./patches/common/airgap-time.yaml"
+  - "@./patches/common/airgap-connectivity.yaml"
+  - "@./patches/common/flannel-interface.yaml"
+  - "@./patches/common/kube-proxy-mode.yaml"
+  - "@./patches/common/service-cidr-route.yaml"
+  - "@./patches/common/zarf-registry.yaml"
+
+controlPlane:
+  schematic:
+    customization:
+      extraKernelArgs:
+        - console=tty0
+        - console=ttyS0
+  patches:
+    - "@./patches/control-plane/scheduling.yaml"
+
+nodes:
+  - hostname: tactical-calf-control-plane-1
+    ipAddress: 172.29.231.20
+    controlPlane: true
+    installDisk: /dev/nvme0n1
+    patches:
+      - "@./patches/nodes/control-plane-1.yaml"
