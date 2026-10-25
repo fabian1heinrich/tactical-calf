@@ -61,9 +61,15 @@ the Remote Config argument. Before PXE boot, the warm-up Job builds the
 installer and pushes `siderolabs/metal-installer/<schematic-id>:v1.13.4`, the
 reference used by the machine configuration.
 
-Registry credentials come from encrypted site configuration, reach components
-through Secrets, and are not embedded in the package. K3s encrypts Secrets at
-rest with `secretbox`.
+The fixed proof-of-concept pull credential is supplied during Zarf
+initialization and included in the Talos machine configuration; it is not
+treated as a secret. Zarf keeps its generated push credential in cluster state
+and injects registry credentials into component Secrets at deployment, so they
+are not embedded in the package. K3s encrypts Secrets at rest with `secretbox`.
+
+SOPS protects the site-specific inputs: `talenv.sops.yaml` contains the hardware
+identifiers, while `talsecret.sops.yaml` contains the Talos cluster secrets and
+certificates. The operator age key remains outside the repository.
 
 ## PXE configuration and bootstrap
 

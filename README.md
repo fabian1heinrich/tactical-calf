@@ -12,19 +12,35 @@ addresses, and schematic IDs.
 
 ## Prepare and package
 
-Load the operator age key and keep the recovery key offline. Configure the PXE
-interface and `COLIMA_HOME` as described in [architecture](docs/architecture.md).
+Set the operator age key path in the ignored `mise.local.toml`:
+
+```toml
+[env]
+SOPS_AGE_KEY_FILE = "/absolute/path/to/operator.agekey"
+```
+
+Only for a new cluster, generate its Talos identity; rerunning this replaces its credentials:
+
+```bash
+talhelper gensecret |
+  sops encrypt --filename-override talos/talsecret.sops.yaml /dev/stdin \
+  > talos/talsecret.sops.yaml
+```
+
+Configure the PXE interface and `COLIMA_HOME` as described in
+[architecture](docs/architecture.md).
 `KUBECONFIG` points to the bootstrap cluster. Use
 `KUBECONFIG="$TALOS_KUBECONFIG"` for commands against the Talos cluster.
-Run `zarf init` and `zarf package create` while connected; deployment is offline.
 
 ```bash
 # Create the Colima profile and start the bootstrap cluster.
 mkdir -p "$COLIMA_HOME/tactical-calf-bootstrap"
 cp config/colima/tactical-calf-bootstrap.yaml "$COLIMA_HOME/tactical-calf-bootstrap/colima.yaml"
 colima start tactical-calf-bootstrap
-# Initialize Zarf in K3s and build the AMD64 package.
-zarf init --architecture amd64 --components=-git-server
+# Initialize Zarf in K3s with the credential used by Talos, then build the AMD64 package.
+zarf init --architecture amd64 --components=-git-server \
+    --registry-pull-username zarf-pull \
+    --registry-pull-password tactifcal-calf
 zarf package create . --architecture amd64 --confirm --skip-sbom
 ```
 
@@ -35,13 +51,6 @@ zarf package create . --architecture amd64 --confirm --skip-sbom
 talhelper genconfig --config-file talos/talconfig.yaml --offline-mode --env-file "$TACTICAL_CALF_ENV_FILE" --secret-file talos/talsecret.sops.yaml --out-dir clusterconfig
 # Check the generated configuration.
 talosctl validate --config clusterconfig/tactical-calf-tactical-calf-control-plane-1.yaml --mode metal --strict
-# Load the registry credentials from the encrypted environment file.
-sops exec-env "$TACTICAL_CALF_ENV_FILE" 'zarf tools update-creds registry \
-    --registry-push-username zarf-push \
-    --registry-push-password "$ZARF_INIT_REGISTRY_PUSH_PASSWORD" \
-    --registry-pull-username zarf-pull \
-    --registry-pull-password "$ZARF_INIT_REGISTRY_PULL_PASSWORD" \
-    --confirm'
 # Deploy the services with the encrypted hardware identity and machine configuration.
 sops exec-env "$TACTICAL_CALF_ENV_FILE" 'zarf package deploy zarf-package-tactical-calf-amd64-0.1.0.tar.zst \
     --set-variables TALOS_NODE_MAC="$TALOS_NODE_MAC" \
