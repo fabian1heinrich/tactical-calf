@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: talos-installer-warmup
+  name: talos-installer-warmup-v###ZARF_CONST_TALOS_VERSION_ID###
   labels:
     app.kubernetes.io/part-of: tactical-calf
 spec:
@@ -34,7 +34,7 @@ spec:
             - --insecure
             - push
             - /work/installer.tar
-            - 127.0.0.1:31999/siderolabs/metal-installer/5c40aeb3a63080d5a75b389befea4c6f0d741cb79bafc39e1a1dbe4121d86058:v1.13.4
+            - 127.0.0.1:31999/siderolabs/metal-installer/5c40aeb3a63080d5a75b389befea4c6f0d741cb79bafc39e1a1dbe4121d86058:v###ZARF_CONST_TALOS_VERSION###
           volumeMounts:
             - name: registry-credentials
               mountPath: /docker
@@ -61,7 +61,7 @@ spec:
             - "5"
             - --output
             - /work/installer.tar
-            - "http://172.29.231.2:###ZARF_CONST_IMAGE_FACTORY_PORT###/image/5c40aeb3a63080d5a75b389befea4c6f0d741cb79bafc39e1a1dbe4121d86058/v1.13.4/installer-amd64.tar"
+            - "http://172.29.231.2:###ZARF_CONST_IMAGE_FACTORY_PORT###/image/5c40aeb3a63080d5a75b389befea4c6f0d741cb79bafc39e1a1dbe4121d86058/v###ZARF_CONST_TALOS_VERSION###/installer-amd64.tar"
           volumeMounts:
             - name: work
               mountPath: /work
@@ -74,7 +74,7 @@ spec:
       volumes:
         - name: registry-credentials
           secret:
-            secretName: installer-warmup-registry
+            secretName: installer-warmup-registry-v###ZARF_CONST_TALOS_VERSION_ID###
         - name: work
           emptyDir:
             sizeLimit: 1Gi

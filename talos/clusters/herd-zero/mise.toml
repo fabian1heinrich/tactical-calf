@@ -1,0 +1,7 @@
+[tools]
+talosctl = "1.13.4"
+
+[env]
+TALOSCONFIG = "{{ config_root }}/clusterconfig/talosconfig"
+TALOS_KUBECONFIG = "{{ config_root }}/kubeconfig"
+TALOS_NODE = "172.29.231.20"

@@ -1,4 +1,8 @@
 ---
 creation_rules:
-  - path_regex: ^talos/(talsecret|talenv)\.sops\.ya?ml$
+  - path_regex: ^talos/clusters/[^/]+/secrets\.sops\.yaml$
+    age: age1yrnv7n86wk4er48vle94hf0en48unqfmv3sxq2fecutkmrjyfd5snf3dqp
+  - path_regex: ^talos/patches/talos-[^/]+/node/[^/]+/[^/]+\.sops\.yaml$
+    encrypted_regex: ^hardwareAddr$
+    mac_only_encrypted: true
     age: age1yrnv7n86wk4er48vle94hf0en48unqfmv3sxq2fecutkmrjyfd5snf3dqp

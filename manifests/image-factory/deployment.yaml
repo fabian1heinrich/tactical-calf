@@ -50,7 +50,7 @@ spec:
               mountPath: /output
       containers:
         - name: image-factory
-          image: ghcr.io/siderolabs/image-factory:v1.4.0@sha256:32d078adb6a48e5f8a9440432ded1bd167532089fdcf83028d3d6cfe2c1fb36d
+          image: ghcr.io/siderolabs/image-factory:v1.9.0@sha256:763e3a73a1a700fc729238c7220c78d7d31143fce53800f7345211edf8cc89d7
           args:
             - --config=/etc/image-factory/config.yaml
             - --config=env=IF_

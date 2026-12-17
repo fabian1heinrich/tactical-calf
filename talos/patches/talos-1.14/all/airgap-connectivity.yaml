@@ -1,0 +1,7 @@
+apiVersion: v1alpha1
+kind: TCPProbeConfig
+name: zarf-registry
+endpoint: 172.29.231.2:31999
+interval: 5s
+timeout: 3s
+failureThreshold: 3

@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/zarf-dev/zarf/v0.83.0/zarf.schema.json
+apiVersion: zarf.dev/v1alpha1
+kind: ZarfPackageConfig
+metadata:
+  name: tactical-calf-talos-v1-13-4
+  version: 0.1.0
+  description: Talos v1.13.4 and Kubernetes v1.36.1 artifacts for the Tactical Calf Zarf registry
+
+constants:
+  - name: TALOS_VERSION
+    value: "1.13.4"
+    description: Talos version of this release
+  - name: TALOS_VERSION_ID
+    value: "1-13-4"
+    description: Talos version of this release in Kubernetes resource names
+
+components:
+  - name: talos-images
+    required: true
+    description: Push the Talos sources for Image Factory and the Kubernetes startup images under their release tags
+    images:
+      # Image Factory sources; Image Factory finds Talos versions by the `imager` tags.
+      - ghcr.io/siderolabs/extensions:v1.13.4
+      - ghcr.io/siderolabs/imager:v1.13.4
+      - ghcr.io/siderolabs/installer-base:v1.13.4
+      - ghcr.io/siderolabs/overlays:v1.13.4
+      - ghcr.io/siderolabs/talos:v1.13.4
+      - ghcr.io/siderolabs/talosctl-all:v1.13.4
+      # Kubernetes startup images, as printed by `talosctl images default`.
+      - ghcr.io/siderolabs/flannel:v0.28.5
+      - ghcr.io/siderolabs/kubelet:v1.36.1
+      - registry.k8s.io/coredns/coredns:v1.14.2
+      - registry.k8s.io/etcd:v3.6.12
+      - registry.k8s.io/pause:3.10.1
+      - registry.k8s.io/kube-apiserver:v1.36.1
+      - registry.k8s.io/kube-controller-manager:v1.36.1
+      - registry.k8s.io/kube-scheduler:v1.36.1
+      - registry.k8s.io/kube-proxy:v1.36.1
+      - registry.k8s.io/networking/kube-network-policies:v1.0.0
+
+  - name: installer-warmup
+    required: true
+    import:
+      path: ../installer-warmup
+    healthChecks:
+      - apiVersion: batch/v1
+        kind: Job
+        name: talos-installer-warmup-v1-13-4
+        namespace: talos-bootstrap

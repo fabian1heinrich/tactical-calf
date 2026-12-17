@@ -1,0 +1,12 @@
+clusterName: herd-zero
+clusterEndpoint: https://172.29.231.20:6443
+kubernetesVersion: 1.36.1
+talosVersion: 1.13.4
+factory: 172.29.231.2:31999/siderolabs
+schematicId: '@../../../config/schematics/installer-amd64.yaml'
+patchesDir: ../../patches/talos-1.13
+secretsPath: secrets.sops.yaml
+nodes:
+  - host: herd-zero-control-plane-1
+    ip: 172.29.231.20
+    role: control-plane

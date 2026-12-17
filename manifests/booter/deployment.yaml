@@ -29,7 +29,7 @@ spec:
             - "--api-port=###ZARF_CONST_BOOTER_PORT###"
             - "--image-factory-base-url=http://172.29.231.2:###ZARF_CONST_IMAGE_FACTORY_PORT###"
             - "--image-factory-pxe-base-url=http://172.29.231.2:###ZARF_CONST_IMAGE_FACTORY_PORT###"
-            - --talos-version=v1.13.4
+            - "--talos-version=v###ZARF_VAR_TALOS_VERSION###"
             - --schematic-id=c786ef437094c77340d598d3160b7aa7324730366d09d7840512e97338b852ee
             - --disable-dhcp-proxy=true
             - --secure-boot-enabled=false

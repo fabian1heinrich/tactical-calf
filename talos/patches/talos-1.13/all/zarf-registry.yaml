@@ -23,4 +23,4 @@ apiVersion: v1alpha1
 kind: RegistryAuthConfig
 name: 172.29.231.2:31999
 username: zarf-pull
-password: tactifcal-calf
+password: tactical-calf

@@ -1,0 +1,5 @@
+machine:
+  nodeLabels:
+    node.kubernetes.io/instance-type: bare-metal
+    topology.kubernetes.io/region: tactical-calf
+    topology.kubernetes.io/zone: bootstrap-lab

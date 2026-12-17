@@ -1,0 +1,5 @@
+apiVersion: v1alpha1
+kind: TimeSyncConfig
+ntp:
+  servers:
+    - 172.29.231.2

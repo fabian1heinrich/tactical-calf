@@ -1,0 +1,6 @@
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+labels:
+  node.kubernetes.io/instance-type: bare-metal
+  topology.kubernetes.io/region: tactical-calf
+  topology.kubernetes.io/zone: bootstrap-lab

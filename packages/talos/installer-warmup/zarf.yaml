@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/zarf-dev/zarf/v0.83.0/zarf.schema.json
+apiVersion: zarf.dev/v1alpha1
+kind: ZarfPackageConfig
+metadata:
+  name: installer-warmup
+  description: Installer warm-up component imported by each Talos release package
+
+constants:
+  - name: IMAGE_FACTORY_PORT
+    value: "8080"
+    description: Image Factory host-network TCP port
+
+components:
+  - name: installer-warmup
+    required: true
+    description: Build and verify the Talos installer before machine configuration is applied
+    stateAccess:
+      - registryCredentials
+    images:
+      - gcr.io/go-containerregistry/crane:v0.22.0@sha256:c23177fb2ce886d17d6d21ae740ab312d79324c8278a0230bbdebf1a073d58f2
+      - docker.io/curlimages/curl:8.16.0@sha256:5a91ea0c9c3ee27b4abe657b68cf6bf0676afa13b236b3bda34283cb3924d4f6
+    manifests:
+      - name: installer-warmup
+        namespace: talos-bootstrap
+        kustomizations:
+          - .
