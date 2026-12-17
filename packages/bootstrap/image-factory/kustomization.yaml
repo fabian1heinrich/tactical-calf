@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: talos-bootstrap
+resources:
+  - deployment.yaml
+  - pvc.yaml
+  - registry-credentials.yaml
+configMapGenerator:
+  - name: image-factory-config
+    files:
+      - config.yaml=../../../config/image-factory/config.yaml
+generatorOptions:
+  labels:
+    app.kubernetes.io/part-of: tactical-calf
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: tactical-calf
+    includeSelectors: false

@@ -1,8 +1,8 @@
 .DS_Store
 *.agekey
-/talos/clusters/*/clusterconfig/
+/clusters/*/clusterconfig/
 /kubeconfig-colima
-/talos/clusters/*/kubeconfig
+/clusters/*/kubeconfig
 /mise.local.lock
 /mise.local.toml
 *.zst

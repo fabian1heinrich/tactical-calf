@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/zarf-dev/zarf/v0.83.0/zarf.schema.json
+apiVersion: zarf.dev/v1alpha1
+kind: ZarfPackageConfig
+metadata:
+  name: tactical-calf-kubernetes-v1-36-1
+  version: 0.1.0
+  description: Kubernetes v1.36.1 images for the Tactical Calf Zarf registry
+
+components:
+  - name: kubernetes-images
+    required: true
+    description: Push the Kubernetes component images under their release tags
+    images:
+      # As printed by `talosctl images default --k8s-version 1.36.1`, without the Talos-pinned images.
+      - ghcr.io/siderolabs/kubelet:v1.36.1
+      - registry.k8s.io/kube-apiserver:v1.36.1
+      - registry.k8s.io/kube-controller-manager:v1.36.1
+      - registry.k8s.io/kube-scheduler:v1.36.1
+      - registry.k8s.io/kube-proxy:v1.36.1

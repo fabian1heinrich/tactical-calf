@@ -1,0 +1,55 @@
+# Upgrade through the first control-plane node:
+# {{ $controlPlane := "" }}{{ range .Values.nodes }}{{ if and (not $controlPlane) (eq .role "control-plane") }}{{ $controlPlane = .ip }}{{ end }}{{ end }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: "{{ .Values.clusterName }}-kubernetes-v{{ .Values.kubernetesVersion }}"
+  labels:
+    app.kubernetes.io/part-of: tactical-calf
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: kubernetes-upgrade
+    spec:
+      automountServiceAccountToken: false
+      hostNetwork: true
+      restartPolicy: Never
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: upgrade
+          image: "ghcr.io/siderolabs/talosctl:v{{ .Values.talosVersion }}"
+          args:
+            - upgrade-k8s
+            - --nodes
+            - "{{ $controlPlane }}"
+            - --to
+            - "{{ .Values.kubernetesVersion }}"
+          env:
+            - name: TALOSCONFIG
+              value: /talos/talosconfig
+          volumeMounts:
+            - name: talos
+              mountPath: /talos
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+      volumes:
+        - name: talos
+          secret:
+            secretName: "{{ .Values.clusterName }}-talos"
+            items:
+              - key: talosconfig
+                path: talosconfig

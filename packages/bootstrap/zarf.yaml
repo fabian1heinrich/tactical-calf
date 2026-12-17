@@ -1,0 +1,125 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/zarf-dev/zarf/v0.83.0/zarf.schema.json
+apiVersion: zarf.dev/v1alpha1
+kind: ZarfPackageConfig
+metadata:
+  name: tactical-calf
+  version: 0.1.0
+  description: Tactical Calf Talos PXE and bootstrap services for a bridged Colima cluster
+
+constants:
+  - name: IMAGE_FACTORY_PORT
+    value: "8080"
+    description: Image Factory host-network TCP port
+  - name: BOOTER_PORT
+    value: "50084"
+    description: Booter host-network TCP port
+
+components:
+  - name: image-factory
+    required: true
+    description: Build and cache Talos PXE boot artifacts
+    stateAccess:
+      - registryCredentials
+    images:
+      - ghcr.io/siderolabs/image-factory:v1.9.0@sha256:763e3a73a1a700fc729238c7220c78d7d31143fce53800f7345211edf8cc89d7
+      - docker.io/alpine/openssl:3.5.4@sha256:b3a40181a3234df05d3702c48fd1c3690261b4d90b5ef418a2e84b9bf533ad37
+      - docker.io/curlimages/curl:8.16.0@sha256:5a91ea0c9c3ee27b4abe657b68cf6bf0676afa13b236b3bda34283cb3924d4f6
+    manifests:
+      - name: image-factory
+        namespace: talos-bootstrap
+        kustomizeAllowAnyDirectory: true
+        kustomizations:
+          - image-factory
+    healthChecks:
+      - apiVersion: apps/v1
+        kind: Deployment
+        name: image-factory
+        namespace: talos-bootstrap
+
+  - name: schematic-registration
+    required: true
+    description: Register and validate the Talos PXE and installer schematics
+    images:
+      - docker.io/curlimages/curl:8.16.0@sha256:5a91ea0c9c3ee27b4abe657b68cf6bf0676afa13b236b3bda34283cb3924d4f6
+    manifests:
+      - name: schematic-registration
+        namespace: talos-bootstrap
+        kustomizeAllowAnyDirectory: true
+        kustomizations:
+          - schematic-registration
+    healthChecks:
+      - apiVersion: batch/v1
+        kind: Job
+        name: talos-schematic-registration-c786ef43-5c40aeb3
+        namespace: talos-bootstrap
+
+  - name: remote-config
+    required: true
+    description: Serve the complete Talos machine configuration selected by hardware metadata
+    images:
+      - ghcr.io/siderolabs/talos-remote-config:c9f48fd@sha256:6461c8ea0cad8427aba7b953dcb37117fcda62204582c3471d05dd02e8a95161
+    manifests:
+      - name: remote-config
+        namespace: talos-bootstrap
+        template: true
+        files:
+          - remote-config/deployment.yaml
+    healthChecks:
+      - apiVersion: apps/v1
+        kind: Deployment
+        name: talos-remote-config
+        namespace: talos-bootstrap
+
+  - name: booter
+    required: true
+    description: Serve Talos iPXE scripts and boot artifacts with a hardware-specific config URL
+    images:
+      - ghcr.io/siderolabs/booter:v0.3.1@sha256:5ede7f7c2649b5657bdf80b44d8902047b44ff20e9c6929658621f4679e18388
+    manifests:
+      - name: booter
+        namespace: talos-bootstrap
+        template: true
+        files:
+          - booter/deployment.yaml
+    healthChecks:
+      - apiVersion: apps/v1
+        kind: Deployment
+        name: booter
+        namespace: talos-bootstrap
+
+  - name: ntp
+    required: true
+    description: Provide time synchronization to PXE clients
+    images:
+      - docker.io/dockurr/chrony:4.8@sha256:1a608f2dc351bd3bfd13c1135725afac54847ca38ec5390ab83022bdfaa11c4a
+    manifests:
+      - name: ntp
+        namespace: talos-bootstrap
+        kustomizations:
+          - ntp
+    healthChecks:
+      - apiVersion: apps/v1
+        kind: Deployment
+        name: ntp
+        namespace: talos-bootstrap
+
+  - name: dnsmasq
+    required: true
+    description: Provide DHCP, TFTP handoff, and DNS to PXE clients
+    images:
+      - quay.io/poseidon/dnsmasq:v0.5.0@sha256:ddc26140b12848ad7adbb3fb3a3c52b17e474fe290f932cd1bf4b4fe2bd89160
+      - docker.io/curlimages/curl:8.16.0@sha256:5a91ea0c9c3ee27b4abe657b68cf6bf0676afa13b236b3bda34283cb3924d4f6
+    manifests:
+      - name: dnsmasq
+        namespace: talos-bootstrap
+        template: true
+        files:
+          - dnsmasq/deployment.yaml
+    healthChecks:
+      - apiVersion: apps/v1
+        kind: Deployment
+        name: dnsmasq
+        namespace: talos-bootstrap
+
+documentation:
+  readme: ../../docs/architecture.md

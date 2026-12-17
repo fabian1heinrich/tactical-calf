@@ -60,7 +60,7 @@ http:
     - "*"
   certFile: ""
   # 172.29.231.2 is the Colima bridge address, 8080 the Deployment's
-  # containerPort; see manifests/README.md for why both are literals.
+  # containerPort; see packages/bootstrap/README.md for why both are literals.
   externalPXEURL: "http://172.29.231.2:8080"
   externalURL: "http://172.29.231.2:8080"
   httpListenAddr: :8080

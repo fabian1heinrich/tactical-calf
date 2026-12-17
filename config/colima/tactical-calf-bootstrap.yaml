@@ -54,7 +54,7 @@ provision:
       chmod 0600 /etc/netplan/99-tactical-calf-bootstrap.yaml
       netplan apply
   - mode: ready
-    script: sudo systemctl enable containerd.service k3s.service
+    script: sudo systemctl enable containerd.service
 
 autoActivate: true
 portForwarder: ssh
