@@ -3,18 +3,12 @@ locked = true
 
 [tools]
 zarf = "0.83.0"
-talosctl = "1.13.4"
-talhelper = "3.1.17"
 sops = "3.13.3"
+"github:postfinance/topf" = "0.6.2"
 kubectl = "1.36.1"
 
 [env]
 ZARF_CACHE = "{{ config_root }}/.cache/zarf"
 ZARF_TMP_DIR = "{{ config_root }}/.cache/zarf-tmp"
 COLIMA_HOME = "{{ env.HOME }}/tactical-calf-colima"
-COLIMA_KUBECONFIG = "{{ config_root }}/kubeconfig-colima"
-TALOS_KUBECONFIG = "{{ config_root }}/kubeconfig-talos"
-TACTICAL_CALF_ENV_FILE = "{{ config_root }}/talos/talenv.sops.yaml"
 KUBECONFIG = "{{ config_root }}/kubeconfig-colima"
-TALOSCONFIG = "{{ config_root }}/clusterconfig/talosconfig"
-TALOS_NODE = "172.29.231.20"

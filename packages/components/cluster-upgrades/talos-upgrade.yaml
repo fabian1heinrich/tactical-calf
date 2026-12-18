@@ -1,0 +1,79 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: "{{ .Values.clusterName }}-talos-v{{ .Values.talosVersion }}"
+  labels:
+    app.kubernetes.io/part-of: tactical-calf
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: talos-upgrade
+    spec:
+      automountServiceAccountToken: false
+      hostNetwork: true
+      restartPolicy: Never
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      # Init containers run one after another, so nodes upgrade in turn. Zarf
+      # runs the template tags in comments, which keeps this file valid YAML.
+      initContainers:
+        # {{ range .Values.nodes }}
+        - name: "{{ .host }}"
+          image: "ghcr.io/siderolabs/talosctl:v{{ $.Values.talosVersion }}"
+          args:
+            - upgrade
+            - --nodes
+            - "{{ .ip }}"
+            - --image
+            - "172.29.231.2:31999/siderolabs/metal-installer/5c40aeb3a63080d5a75b389befea4c6f0d741cb79bafc39e1a1dbe4121d86058:v{{ $.Values.talosVersion }}"
+            - --progress
+            - plain
+          env:
+            - name: TALOSCONFIG
+              value: /talos/talosconfig
+          volumeMounts:
+            - name: talos
+              mountPath: /talos
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+        # {{ end }}
+      containers:
+        - name: version
+          image: "ghcr.io/siderolabs/talosctl:v{{ .Values.talosVersion }}"
+          args:
+            - version
+            - --nodes
+            - "{{ range $i, $n := .Values.nodes }}{{ if $i }},{{ end }}{{ $n.ip }}{{ end }}"
+          env:
+            - name: TALOSCONFIG
+              value: /talos/talosconfig
+          volumeMounts:
+            - name: talos
+              mountPath: /talos
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+      volumes:
+        - name: talos
+          secret:
+            secretName: "{{ .Values.clusterName }}-talos"
+            items:
+              - key: talosconfig
+                path: talosconfig

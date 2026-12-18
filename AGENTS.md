@@ -2,25 +2,25 @@
 
 ## Project context
 
-- Tactical Calf is a proof of concept for provisioning an air-gapped AMD64
-  Talos node over PXE from a macOS-hosted Colima/K3s bootstrap cluster.
+- Tactical Calf is a proof of concept for provisioning air-gapped AMD64 Talos
+  clusters over PXE from a macOS-hosted Colima/K3s bootstrap cluster.
 - The implementation uses an x86_64 Colima VM and AMD64 Zarf artifacts. Do not
   silently switch architectures; an ARM64 bootstrap is only a possible future.
-- Bootstrap workloads run in the `talos-bootstrap` namespace. Keep
-  `tactical-calf` branding for the project, cluster, nodes, and Colima profile.
-- The intended path is: build the package, deploy it to Colima, PXE boot
+- Bootstrap workloads run in the `talos-bootstrap` namespace. `tactical-calf`
+  names the project and Colima profile; clusters are `herd-zero`, `herd-one`.
+- The intended path is: build the packages, deploy them to Colima, PXE boot
   the target, let Talos Remote Config deliver the full machine configuration,
-  then run `talosctl bootstrap` once.
+  then run `talosctl bootstrap` once; later, `topf apply` and Jobs change it.
 
 ## Non-negotiable constraints
 
-- Do not bump Zarf package versions.
-- Do not use Zarf actions unless explicitly requested.
+- Do not bump Zarf package versions, except to match a cluster's versions.
+- Use Zarf actions only to wait for a Job to complete, which health checks miss.
 - Preserve the air-gap. Runtime workloads must not require upstream network
-  access; include and pin every required image or artifact in the package.
+  access; package every image and artifact, pinned by digest or release tag.
 - Do not reset, recreate, or otherwise mutate the Colima VM or the Talos node
   unless the user explicitly asks. Preserve working state by default.
-- Keep the files under `talos/` that end in `.sops.yaml` encrypted. Never
+- Keep `*.sops.yaml` files and each `topf.yaml`'s MACs encrypted. Never
   commit generated `clusterconfig`, kubeconfigs, age keys, package artifacts,
   or runtime data, and never store a private key inside the repository.
 
@@ -33,11 +33,11 @@
 - Keep commands simple and allow useful failures to surface. Avoid elaborate
   preflight checks, retries, fallback paths, and compatibility code unless a
   demonstrated failure requires them.
-- Minimize YAML churn and duplicated configuration. Keep each service in its
-  own `manifests/<component>/` directory and as its own Zarf component; keep
-  non-manifest configuration under `config/`.
-- Keep hardware identifiers out of plaintext tracked files and only in encrypted
-  `talos/talenv.sops.yaml`; do not add a custom inventory generator.
+- Minimize YAML churn and duplicated configuration. Keep each package in
+  `packages/` (each service in its own `bootstrap/<component>/`, imports in
+  `components/`), shared files in `config/`, each cluster in `clusters/`.
+  Each Talos minor has one complete `patches/talos-<minor>/` tree without
+  cluster data; `all/*.yaml.tpl` fill in `topf.yaml` node data.
 
 ## Documentation
 
@@ -51,28 +51,29 @@
 
 ## Workflow and verification
 
-- Each cluster has its own single-context kubeconfig. `KUBECONFIG` already
-  points at the Colima bootstrap cluster for Zarf and bootstrap services; run
-  Talos workload commands as `KUBECONFIG="$TALOS_KUBECONFIG" kubectl ...`.
-  Never add a context-switching step that outlives a single command.
+- Each cluster has its own single-context kubeconfig and talosconfig. mise
+  points `KUBECONFIG` at Colima at the repository root and at the cluster's
+  kubeconfig in its directory. Never add a context-switching step that
+  outlives a single command. Run Zarf from the repository root, and `topf`,
+  `talosctl`, and the cluster's `kubectl` in the cluster's directory.
 - Diagnose from current evidence: inspect pods, events, logs, rendered
   manifests, listening ports, and network reachability before editing.
 - For fixes, make the smallest change that addresses the observed cause and
   test that workflow directly. Report a result as working only after verifying
   it; if hardware is unavailable, say which checks were static only.
-- Run `zarf dev lint .`, render every changed Kustomization with
-  `kubectl kustomize`, and run `git diff --check`. Components generating
-  ConfigMaps from `config/` need `--load-restrictor LoadRestrictionsNone`; see
-  `manifests/README.md`. Add live checks when the hardware is available.
+- Run `zarf dev lint` per package and `git diff --check`. Render templates with
+  `zarf dev inspect manifests`, the bootstrap package with a cluster's values,
+  and changed Kustomizations with `kubectl kustomize` (with `--load-restrictor
+  LoadRestrictionsNone` for `config/`). Check live when hardware is available.
 
 ## Architecture invariants
 
-- Talos Remote Config serves the complete machine configuration selected by
-  MAC address. Do not reintroduce a separate `talosctl apply-config` step.
+- Remote Config configures an installing node, selected by MAC address;
+  running nodes change only through `topf apply` and the upgrade Jobs.
 - The dnsmasq reservation and Remote Config are complementary: DHCP keeps the
   node address stable during installation; Remote Config serves its config.
 - `talosctl bootstrap` is intentionally a separate, one-time operation after
-  installation; Remote Config does not bootstrap Kubernetes.
-- Use the Zarf internal registry and the existing declarative registry alias
-  setup. Do not add a second registry or host-side aliasing workflow without an
-  explicit design change.
+  installation; neither Remote Config nor a cluster package runs it.
+- A cluster's Talos and Kubernetes versions need their packages deployed first.
+  Use only the Zarf internal registry; no second registry or host-side image
+  retagging without a design change.

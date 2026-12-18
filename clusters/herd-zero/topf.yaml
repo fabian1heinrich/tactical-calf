@@ -1,0 +1,31 @@
+clusterName: herd-zero
+clusterEndpoint: https://172.29.231.20:6443
+kubernetesVersion: 1.36.1
+talosVersion: 1.13.4
+factory: 172.29.231.2:31999/siderolabs
+schematicId: '@../../config/schematics/installer-amd64.yaml'
+patchesDir: ../../patches/talos-1.13
+secretsPath: secrets.sops.yaml
+nodes:
+  - host: herd-zero-control-plane-1
+    ip: 172.29.231.20
+    role: control-plane
+    data:
+      disk: /dev/nvme0n1
+      mac: ENC[AES256_GCM,data:NAHmTMinvGCwrhEY3MAQpSs=,iv:4YufrbZZ+0UyD5+89GC9t7dC8Hf8gkok/+c/yn0/row=,tag:lQvPNCLp9ejgBYZLFa/MyA==,type:str]
+sops:
+  age:
+    - enc: |
+        -----BEGIN AGE ENCRYPTED FILE-----
+        YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBIMG4vN094VnFweWNGZmpG
+        cW1lY2F2WlZWTmFHdk9XclBseFdtdW1IWDNVCjhGTElqUU5ENitvNzIrSTVvL3M0
+        VFF1QUlzS2dub3lOa1BreFpySjRwS2cKLS0tIGl0R0xhZ3h1cGtEVGRESWF1cEhI
+        MUkrV2ZYTEVteENSNG5OQy9nWVdhUWsKCAcYQAtmvMS64bkhn8n8+eCklPeDxXVD
+        gkef5B3pDXHNfUNxwlp0/v+l5sKJVvFkL72Eh5AdfCP9sLZPkJcqGQ==
+        -----END AGE ENCRYPTED FILE-----
+      recipient: age1yrnv7n86wk4er48vle94hf0en48unqfmv3sxq2fecutkmrjyfd5snf3dqp
+  encrypted_regex: ^mac$
+  lastmodified: "2026-12-17T10:40:04Z"
+  mac: ENC[AES256_GCM,data:DlZNWSsuZyeaQCCap6HQhau2ZNFww7T1kX48CLOZs2mQufYWvLp+5edZkLvfxfe8nh1gOhoItHQdHx1+TmgTB9hd2owfxGZTPyp+Rn6+HkGnbQd5Pz2nugflSh+klleTMF0uhYAYwJYckzLSVxJ+PrxxRdySh3vVm04NMfxQpus=,iv:EkKlqDtXaFmL9O8pFHFcnx9wCtVJEF3xtRMn86P/CQs=,tag:QIkfCEQge/mBoGAcDkSWQQ==,type:str]
+  mac_only_encrypted: true
+  version: 3.13.3

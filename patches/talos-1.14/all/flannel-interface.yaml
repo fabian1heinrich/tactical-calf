@@ -1,0 +1,10 @@
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+nodeIP:
+  validSubnets:
+    - 172.29.231.0/24
+---
+apiVersion: v1alpha1
+kind: KubeFlannelCNIConfig
+extraArgs:
+  - --iface-can-reach=172.29.231.2

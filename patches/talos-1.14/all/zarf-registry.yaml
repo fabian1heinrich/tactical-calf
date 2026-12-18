@@ -1,0 +1,26 @@
+apiVersion: v1alpha1
+kind: RegistryMirrorConfig
+name: ghcr.io
+endpoints:
+  - url: http://172.29.231.2:31999
+skipFallback: true
+---
+apiVersion: v1alpha1
+kind: RegistryMirrorConfig
+name: registry.k8s.io
+endpoints:
+  - url: http://172.29.231.2:31999
+skipFallback: true
+---
+apiVersion: v1alpha1
+kind: RegistryMirrorConfig
+name: 172.29.231.2:31999
+endpoints:
+  - url: http://172.29.231.2:31999
+skipFallback: true
+---
+apiVersion: v1alpha1
+kind: RegistryAuthConfig
+name: 172.29.231.2:31999
+username: zarf-pull
+password: tactical-calf

@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/zarf-dev/zarf/v0.83.0/zarf.schema.json
+apiVersion: zarf.dev/v1alpha1
+kind: ZarfPackageConfig
+metadata:
+  name: cluster-upgrades
+  description: Upgrade Jobs imported by each cluster package, templated from its topf.yaml
+
+components:
+  - name: talos-upgrade
+    description: Upgrade each node in turn to the cluster's Talos version
+    manifests:
+      - name: talos-upgrade
+        namespace: talos-bootstrap
+        template: true
+        files:
+          - talos-upgrade.yaml
+    # A Job's health check passes once its Pod runs; wait for it to complete.
+    actions:
+      onDeploy:
+        after:
+          - wait:
+              cluster:
+                kind: Job
+                name: "{{ .Values.clusterName }}-talos-v{{ .Values.talosVersion }}"
+                namespace: talos-bootstrap
+                condition: complete
+            template: true
+            maxTotalSeconds: 3600
+
+  - name: kubernetes-upgrade
+    description: Upgrade Kubernetes to the cluster's version
+    manifests:
+      - name: kubernetes-upgrade
+        namespace: talos-bootstrap
+        template: true
+        files:
+          - kubernetes-upgrade.yaml
+    actions:
+      onDeploy:
+        after:
+          - wait:
+              cluster:
+                kind: Job
+                name: "{{ .Values.clusterName }}-kubernetes-v{{ .Values.kubernetesVersion }}"
+                namespace: talos-bootstrap
+                condition: complete
+            template: true
+            maxTotalSeconds: 1800

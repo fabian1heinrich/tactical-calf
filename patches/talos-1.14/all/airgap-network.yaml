@@ -1,0 +1,10 @@
+apiVersion: v1alpha1
+kind: ResolverConfig
+hostDNS:
+  enabled: false
+  forwardKubeDNSToHost: false
+---
+apiVersion: v1alpha1
+kind: DiscoveryServiceConfig
+name: default
+$patch: delete

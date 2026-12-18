@@ -1,0 +1,80 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: talos-installer-warmup-v###ZARF_CONST_TALOS_VERSION_ID###
+  labels:
+    app.kubernetes.io/part-of: tactical-calf
+spec:
+  backoffLimit: 4
+  activeDeadlineSeconds: 1800
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: talos-installer-warmup
+    spec:
+      automountServiceAccountToken: false
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      restartPolicy: OnFailure
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 102
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: publish
+          image: gcr.io/go-containerregistry/crane:v0.22.0@sha256:c23177fb2ce886d17d6d21ae740ab312d79324c8278a0230bbdebf1a073d58f2
+          env:
+            - name: DOCKER_CONFIG
+              value: /docker
+          args:
+            - --insecure
+            - push
+            - /work/installer.tar
+            - 127.0.0.1:31999/siderolabs/metal-installer/5c40aeb3a63080d5a75b389befea4c6f0d741cb79bafc39e1a1dbe4121d86058:v###ZARF_CONST_TALOS_VERSION###
+          volumeMounts:
+            - name: registry-credentials
+              mountPath: /docker
+              readOnly: true
+            - name: work
+              mountPath: /work
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+      initContainers:
+        - name: build
+          image: docker.io/curlimages/curl:8.16.0@sha256:5a91ea0c9c3ee27b4abe657b68cf6bf0676afa13b236b3bda34283cb3924d4f6
+          args:
+            - --fail
+            - --silent
+            - --show-error
+            - --retry
+            - "120"
+            - --retry-all-errors
+            - --retry-delay
+            - "5"
+            - --output
+            - /work/installer.tar
+            - "http://172.29.231.2:###ZARF_CONST_IMAGE_FACTORY_PORT###/image/5c40aeb3a63080d5a75b389befea4c6f0d741cb79bafc39e1a1dbe4121d86058/v###ZARF_CONST_TALOS_VERSION###/installer-amd64.tar"
+          volumeMounts:
+            - name: work
+              mountPath: /work
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+      volumes:
+        - name: registry-credentials
+          secret:
+            secretName: installer-warmup-registry-v###ZARF_CONST_TALOS_VERSION_ID###
+        - name: work
+          emptyDir:
+            sizeLimit: 1Gi

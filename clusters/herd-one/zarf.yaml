@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/zarf-dev/zarf/v0.83.0/zarf.schema.json
+apiVersion: zarf.dev/v1alpha1
+kind: ZarfPackageConfig
+metadata:
+  name: tactical-calf-herd-one
+  version: talos-1.14.8-kubernetes-1.37.1
+  description: Machine configurations and upgrade Jobs for herd-one
+
+values:
+  files:
+    - topf.yaml
+
+# Paths are relative to the repository root, where Zarf runs.
+variables:
+  - name: TALOSCONFIG
+    type: file
+    autoIndent: true
+    sensitive: true
+    default: clusters/herd-one/clusterconfig/talosconfig
+  - name: HERD_ONE_CONTROL_PLANE_1
+    type: file
+    autoIndent: true
+    sensitive: true
+    default: clusters/herd-one/clusterconfig/herd-one-control-plane-1.yaml
+
+components:
+  - name: talos
+    required: true
+    description: Store the talosconfig and each node's machine configuration
+    manifests:
+      - name: talos
+        namespace: talos-bootstrap
+        template: true
+        files:
+          - machine-configs.yaml
+
+  - name: talos-upgrade
+    import:
+      path: ../../packages/components/cluster-upgrades
+
+  - name: kubernetes-upgrade
+    import:
+      path: ../../packages/components/cluster-upgrades

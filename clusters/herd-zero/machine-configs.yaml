@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: "{{ .Values.clusterName }}-talos"
+  labels:
+    app.kubernetes.io/part-of: tactical-calf
+type: Opaque
+stringData:
+  talosconfig: |
+    ###ZARF_VAR_TALOSCONFIG###
+  herd-zero-control-plane-1.yaml: |
+    ###ZARF_VAR_HERD_ZERO_CONTROL_PLANE_1###

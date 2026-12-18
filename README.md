@@ -1,98 +1,100 @@
 # Tactical Calf
 
-Tactical Calf is a proof of concept for installing an air-gapped AMD64 Talos
-node over PXE. The bootstrap services run in K3s on Colima, and Zarf packages
-the images and artifacts needed offline.
+Tactical Calf is a proof of concept for installing air-gapped AMD64 Talos
+clusters over PXE. The bootstrap services run in K3s on Colima, and Zarf
+packages the images and artifacts needed offline.
 
-The provisioning network is `172.29.231.0/24`. The Mac uses `172.29.231.1`,
-Colima uses `172.29.231.2`, DHCP leases `172.29.231.200-239`, and the Talos node
-uses `172.29.231.20`. Talos installs to `/dev/nvme0n1` and matches the NIC by
-MAC address. See [manifests/README.md](manifests/README.md) for the fixed ports,
-addresses, and schematic IDs.
+The provisioning network is `172.29.231.0/24`: the Mac uses `172.29.231.1`,
+Colima `172.29.231.2`, DHCP leases `172.29.231.200-239`, and Talos nodes static
+addresses from `172.29.231.20`; the [bootstrap package](packages/bootstrap/)
+lists the fixed ports, addresses, and schematic IDs.
+
+## Clusters
+
+Each cluster, such as `herd-zero`, has a directory in `clusters/`:
+`topf.yaml` declares its versions and nodes, each node's MAC encrypted in
+`data.mac` (`sops edit` it), `secrets.sops.yaml` holds its Talos identity, and
+`mise.toml` pins its `talosctl` and sets `TALOSCONFIG` and `KUBECONFIG`;
+run `topf` and `talosctl` there after `mise trust`. `zarf.yaml` and
+`machine-configs.yaml` build its cluster package. `patchesDir` names its
+minor's tree in `patches/`, shared by every cluster on that minor; templates in
+its `all/` fill in each node's hostname and its `data.mac` and `data.disk`.
 
 ## Prepare and package
 
-Set the operator age key path in the ignored `mise.local.toml`:
-
-```toml
-[env]
-SOPS_AGE_KEY_FILE = "/absolute/path/to/operator.agekey"
-```
-
-Only for a new cluster, generate its Talos identity; rerunning this replaces its credentials:
+Set `SOPS_AGE_KEY_FILE` to the operator age key's absolute path in the ignored
+`mise.local.toml`, and configure the PXE interface as in
+[architecture](docs/architecture.md). A new cluster first needs
+`topf secrets --confirm=false > /dev/null` in its directory.
 
 ```bash
-talhelper gensecret |
-  sops encrypt --filename-override talos/talsecret.sops.yaml /dev/stdin \
-  > talos/talsecret.sops.yaml
-```
-
-Configure the PXE interface and `COLIMA_HOME` as described in
-[architecture](docs/architecture.md).
-`KUBECONFIG` points to the bootstrap cluster. Use
-`KUBECONFIG="$TALOS_KUBECONFIG"` for commands against the Talos cluster.
-
-```bash
-# Create the Colima profile and start the bootstrap cluster.
+# From the repository root, create the Colima profile and start the bootstrap cluster.
 mkdir -p "$COLIMA_HOME/tactical-calf-bootstrap"
 cp config/colima/tactical-calf-bootstrap.yaml "$COLIMA_HOME/tactical-calf-bootstrap/colima.yaml"
 colima start tactical-calf-bootstrap
-# Initialize Zarf in K3s with the credential used by Talos, then build the AMD64 package.
-zarf init --architecture amd64 --components=-git-server \
-    --registry-pull-username zarf-pull \
-    --registry-pull-password tactifcal-calf
-zarf package create . --architecture amd64 --confirm --skip-sbom
+# Colima writes the PXE address into the kubeconfig at every start; use the forwarded port.
+kubectl config set-cluster colima-tactical-calf-bootstrap --server https://127.0.0.1:6443
+# Initialize Zarf with the pull credential Talos uses (zarf-config.yaml), then build the packages.
+zarf init
+zarf package create packages/bootstrap --confirm
+zarf package create packages/talos/v1.13.4 --confirm
+zarf package create packages/talos/v1.14.8 --confirm
+zarf package create packages/kubernetes/v1.36.1 --confirm
+zarf package create packages/kubernetes/v1.37.1 --confirm
 ```
 
 ## Deploy
 
+Render the configuration and deploy the cluster package, the bootstrap package
+with the cluster's values for Booter, DHCP, and Remote Config, and the releases.
+
 ```bash
-# Generate the Talos machine configuration.
-talhelper genconfig --config-file talos/talconfig.yaml --offline-mode --env-file "$TACTICAL_CALF_ENV_FILE" --secret-file talos/talsecret.sops.yaml --out-dir clusterconfig
-# Check the generated configuration.
-talosctl validate --config clusterconfig/tactical-calf-tactical-calf-control-plane-1.yaml --mode metal --strict
-# Deploy the services with the encrypted hardware identity and machine configuration.
-sops exec-env "$TACTICAL_CALF_ENV_FILE" 'zarf package deploy zarf-package-tactical-calf-amd64-0.1.0.tar.zst \
-    --set-variables TALOS_NODE_MAC="$TALOS_NODE_MAC" \
-    --set-variables TALOS_NODE_MAC_ID="$TALOS_NODE_MAC_ID" \
-    --set-variables TALOS_MACHINE_CONFIG=clusterconfig/tactical-calf-tactical-calf-control-plane-1.yaml \
-    --confirm'
-# Wait for the bootstrap Jobs.
-kubectl -n talos-bootstrap wait --for=condition=complete job --all --timeout=30m
+cd clusters/herd-zero
+topf render --output clusterconfig
+topf talosconfig > clusterconfig/talosconfig
+sops decrypt topf.yaml > clusterconfig/topf.yaml
+talosctl validate --config clusterconfig/herd-zero-control-plane-1.yaml --mode metal --strict
+cd ../..
+zarf package create clusters/herd-zero --confirm
+zarf package deploy zarf-package-tactical-calf-herd-zero-amd64-talos-1.13.4-kubernetes-1.36.1.tar.zst --confirm
+zarf package deploy zarf-package-tactical-calf-amd64-0.1.0.tar.zst --confirm \
+    --values clusters/herd-zero/clusterconfig/topf.yaml
+zarf package deploy zarf-package-tactical-calf-talos-v1-13-4-amd64-0.1.0.tar.zst --confirm
+zarf package deploy zarf-package-tactical-calf-talos-v1-14-8-amd64-0.1.0.tar.zst --confirm
+zarf package deploy zarf-package-tactical-calf-kubernetes-v1-36-1-amd64-0.1.0.tar.zst --confirm
+zarf package deploy zarf-package-tactical-calf-kubernetes-v1-37-1-amd64-0.1.0.tar.zst --confirm
 ```
 
 ## Install and bootstrap
 
-PXE boot the target. Remote Config serves the machine configuration only to the
-known MAC address. When Talos is reachable, open the dashboard if needed, then
-exit it with Ctrl-C and bootstrap the cluster once.
+```bash
+cd clusters/herd-zero # mise sets TALOSCONFIG (naming the nodes) and KUBECONFIG.
+# PXE boot the nodes, watch them install, quit the dashboard, then bootstrap once.
+talosctl dashboard
+talosctl bootstrap
+talosctl kubeconfig "$KUBECONFIG" --merge=false --force
+talosctl health
+cd ../..
+```
+
+## Upgrade and reconfigure
+
+After changing `topf.yaml` or a patch, render again and run `topf apply`. A new
+`talosVersion` needs `packages/talos/v*`, a patch tree for its minor, Image
+Factory support in `packages/bootstrap/zarf.yaml`, and the cluster's `mise.toml`
+pin; a new `kubernetesVersion` needs `packages/kubernetes/v*`; both go into the
+cluster package's `version`. Deploy as above, then upgrade:
 
 ```bash
-# Inspect the configured node before Kubernetes is bootstrapped.
-talosctl dashboard --nodes "$TALOS_NODE"
-# Bootstrap Kubernetes, save its kubeconfig, and check the node.
-talosctl bootstrap --nodes "$TALOS_NODE"
-talosctl kubeconfig "$TALOS_KUBECONFIG" --nodes "$TALOS_NODE" --merge=false --force
-KUBECONFIG="$TALOS_KUBECONFIG" kubectl get nodes -o wide
+zarf package deploy zarf-package-tactical-calf-herd-zero-amd64-talos-1.13.4-kubernetes-1.36.1.tar.zst --confirm --components talos-upgrade,kubernetes-upgrade
 ```
 
 ## Recovery and maintenance
 
-A clean reinstall deletes the Talos and Kubernetes state; after the reset, use
-the firmware's one-time boot menu to PXE boot and let Remote Config reinstall
-the node.
-
 ```bash
-# Delete the machine configuration, etcd, and runtime data, then reboot.
-talosctl reset --nodes "$TALOS_NODE" --system-labels-to-wipe STATE,EPHEMERAL --graceful=false --reboot
-# Bootstrap once the reinstalled Talos API is reachable.
-talosctl bootstrap --nodes "$TALOS_NODE"
-# Replace the local kubeconfig.
-talosctl kubeconfig "$TALOS_KUBECONFIG" --nodes "$TALOS_NODE" --merge=false --force
-```
-
-Delete the Colima bootstrap VM and all of its data without prompting:
-
-```bash
+# Reinstall: deploy as above, wipe the node, power it on with network boot, and bootstrap.
+cd clusters/herd-zero
+talosctl reset --system-labels-to-wipe STATE,EPHEMERAL --graceful=false
+# Delete the Colima bootstrap VM and all of its data without prompting.
 colima delete tactical-calf-bootstrap -df
 ```
